@@ -40,6 +40,21 @@ function formatUptime(seconds = 0) {
 }
 
 function App() {
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return undefined;
+    const resize = () => {
+      // Preserve pinch zoom; only follow the keyboard and window size.
+      if (viewport.scale === 1) document.documentElement.style.setProperty('--visual-height', `${viewport.height}px`);
+    };
+    resize();
+    viewport.addEventListener('resize', resize);
+    return () => {
+      viewport.removeEventListener('resize', resize);
+      document.documentElement.style.removeProperty('--visual-height');
+    };
+  }, []);
+
   const [auth, setAuth] = useState({ loading: true, initialized: true, authenticated: false, username: '', brightwebConfigured: false });
   const [status, setStatus] = useState(null);
   const [logs, setLogs] = useState([]);
@@ -118,7 +133,7 @@ function App() {
       <aside className={`sidebar ${mobileNavOpen ? 'mobile-open' : ''}`}>
         <div className="sidebar-brand"><div className="brand-mark"><img src="/brightbot-star.jpg" alt="" /></div><strong>BrightBot</strong><button className="mobile-menu-button" onClick={() => setMobileNavOpen((value) => !value)} aria-label={mobileNavOpen ? '关闭导航' : '打开导航'}>{mobileNavOpen ? <X size={20} /> : <Menu size={20} />}</button></div>
         <div className="nav-label">系统</div>
-        <nav className="nav-list">
+        <nav className="nav-list" onClick={() => setMobileNavOpen(false)}>
           <button className={`nav-item ${page === 'welcome' ? 'active' : ''}`} onClick={() => setPage('welcome')}><LayoutDashboard size={18} /><span>欢迎</span></button>
           <button className={`nav-item ${page === 'agent' ? 'active' : ''}`} onClick={() => setPage('agent')}><Bot size={18} /><span>机器人</span></button>
           <button className={`nav-item ${page === 'model' ? 'active' : ''}`} onClick={() => setPage('model')}><Sparkles size={18} /><span>模型服务</span></button>
@@ -128,7 +143,7 @@ function App() {
           <button className={`nav-item ${page === 'logs' ? 'active' : ''}`} onClick={() => setPage('logs')}><Activity size={18} /><span>数据与日志</span></button>
         </nav>
         <div className="nav-label secondary-label">设备</div>
-        <nav className="nav-list">
+        <nav className="nav-list" onClick={() => setMobileNavOpen(false)}>
           <button className={`nav-item ${page === 'control' ? 'active' : ''}`} onClick={() => setPage('control')}><Computer size={18} /><span>电脑控制</span></button>
           <button className={`nav-item ${page === 'desktop' ? 'active' : ''}`} onClick={() => setPage('desktop')}><ScreenShare size={18} /><span>远程桌面</span></button>
           <button className={`nav-item ${page === 'commands' ? 'active' : ''}`} onClick={() => setPage('commands')}><Terminal size={18} /><span>命令工具</span></button>
@@ -349,7 +364,7 @@ function ChatWorkspace({ status, nodes, nodeId, setNodeId, setToast, onBack, onL
     } catch (error) { setToast({ type: 'error', text: error.message }); }
   };
   const onKeyDown = (event) => {
-    if (event.key === 'Enter' && !event.shiftKey) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
       event.preventDefault();
       send(event);
     }
@@ -432,19 +447,23 @@ function SkillModal({ skill, saving, onClose, onSave }) {
 }
 
 const emptyScheduledTask = {
-  name: '', content: '', contentType: 'message', channel: 'feishu', target: '', qqMessageType: 'private',
+  name: '', content: '', contentType: 'message', channel: 'feishu', botProfileId: '', target: '', qqMessageType: 'private',
   scheduleType: 'once', runAt: '', dailyTime: '09:00', intervalMinutes: 60, enabled: true,
 };
 
 function ScheduledTasksWorkspace({ setToast }) {
   const [tasks, setTasks] = useState([]);
+  const [bots, setBots] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
   const [runningId, setRunningId] = useState('');
   const load = useCallback(() => {
     setLoading(true);
-    api('/api/scheduled-tasks').then(setTasks).catch((error) => setToast({ type: 'error', text: error.message })).finally(() => setLoading(false));
+    Promise.all([api('/api/scheduled-tasks'), api('/api/bots')]).then(([taskList, botList]) => {
+      setTasks(taskList);
+      setBots(botList);
+    }).catch((error) => setToast({ type: 'error', text: error.message })).finally(() => setLoading(false));
   }, [setToast]);
   useEffect(load, [load]);
   const save = async (form) => {
@@ -485,15 +504,21 @@ function ScheduledTasksWorkspace({ setToast }) {
   const formatDate = (value) => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '无后续执行';
   const scheduleLabel = (task) => task.scheduleType === 'once' ? `单次 · ${formatDate(task.runAt)}` : task.scheduleType === 'daily' ? `每天 ${task.dailyTime}` : `每 ${task.intervalMinutes} 分钟`;
   const channelLabel = (task) => task.channel === 'qq' ? `QQ ${task.qqMessageType === 'group' ? '群' : '私聊'}` : task.channel === 'wechat' ? '微信' : '飞书';
+  const botLabel = (task) => bots.find((bot) => bot.id === task.botProfileId)?.name || '机器人未绑定';
   const activeCount = tasks.filter((task) => task.enabled).length;
-  return <main className="tasks-page"><section className="tasks-heading"><div><span className="eyebrow">BACKGROUND AUTOMATION</span><h1>定时任务</h1><p>服务在后台按计划执行任务，并主动推送到已连接的消息通道。</p></div><button className="primary-button" onClick={() => setEditing({ ...emptyScheduledTask })}><Plus size={16} />新建任务</button></section><section className="tasks-summary"><div><CalendarClock size={20} /><span><strong>{tasks.length}</strong><small>全部任务</small></span></div><div><CircleCheck size={20} /><span><strong>{activeCount}</strong><small>正在调度</small></span></div><p>调度时区：Asia/Shanghai · 后台每 15 秒检查一次</p></section>{loading ? <div className="tasks-empty"><LoaderCircle className="spin" />读取定时任务…</div> : tasks.length === 0 ? <section className="tasks-empty"><CalendarClock size={34} /><h2>还没有定时任务</h2><p>创建单次、每日或固定间隔任务，自动将文本或 Agent 执行结果推送到消息通道。</p><button className="primary-button" onClick={() => setEditing({ ...emptyScheduledTask })}><Plus size={16} />创建第一个任务</button></section> : <section className="tasks-list">{tasks.map((task) => <article className={`task-row ${task.enabled ? '' : 'disabled'}`} key={task.id}><span className="task-icon"><Bell size={20} /></span><div className="task-content"><div><strong>{task.name}</strong><span className={task.lastStatus === 'error' ? 'error' : task.enabled ? 'enabled' : ''}>{task.lastStatus === 'error' ? '上次失败' : task.enabled ? '调度中' : task.scheduleType === 'once' && task.lastStatus === 'success' ? '已完成' : '已暂停'}</span></div><p>{task.content}</p><small><Clock3 size={12} />{scheduleLabel(task)} · 下次 {formatDate(task.nextRunAt)}</small><small><Send size={12} />{channelLabel(task)} · {task.target} · {task.contentType === 'agent' ? 'Agent 执行结果' : '直接文本'}</small>{task.lastError && <em>{task.lastError}</em>}</div><div className="task-actions"><button className={`toggle ${task.enabled ? 'checked' : ''}`} onClick={() => toggle(task)} title={task.enabled ? '暂停任务' : '启用任务'}><i /></button><button className="icon-button" onClick={() => run(task)} disabled={runningId === task.id} title="立即执行">{runningId === task.id ? <LoaderCircle className="spin" size={16} /> : <Play size={16} />}</button><button className="icon-button" onClick={() => setEditing(task)} title="编辑任务"><Pencil size={16} /></button><button className="icon-button danger" onClick={() => remove(task)} title="删除任务"><Trash2 size={16} /></button></div></article>)}</section>}{editing && <ScheduledTaskModal task={editing} saving={saving} onClose={() => setEditing(null)} onSave={save} />}</main>;
+  return <main className="tasks-page"><section className="tasks-heading"><div><span className="eyebrow">BACKGROUND AUTOMATION</span><h1>定时任务</h1><p>服务在后台按计划执行任务，并主动推送到已连接的消息通道。</p></div><button className="primary-button" onClick={() => setEditing({ ...emptyScheduledTask })}><Plus size={16} />新建任务</button></section><section className="tasks-summary"><div><CalendarClock size={20} /><span><strong>{tasks.length}</strong><small>全部任务</small></span></div><div><CircleCheck size={20} /><span><strong>{activeCount}</strong><small>正在调度</small></span></div><p>调度时区：Asia/Shanghai · 后台每 15 秒检查一次</p></section>{loading ? <div className="tasks-empty"><LoaderCircle className="spin" />读取定时任务…</div> : tasks.length === 0 ? <section className="tasks-empty"><CalendarClock size={34} /><h2>还没有定时任务</h2><p>创建单次、每日或固定间隔任务，自动将文本或 Agent 执行结果推送到消息通道。</p><button className="primary-button" onClick={() => setEditing({ ...emptyScheduledTask })}><Plus size={16} />创建第一个任务</button></section> : <section className="tasks-list">{tasks.map((task) => <article className={`task-row ${task.enabled ? '' : 'disabled'}`} key={task.id}><span className="task-icon"><Bell size={20} /></span><div className="task-content"><div><strong>{task.name}</strong><span className={task.lastStatus === 'error' ? 'error' : task.enabled ? 'enabled' : ''}>{task.lastStatus === 'error' ? '上次失败' : task.enabled ? '调度中' : task.scheduleType === 'once' && task.lastStatus === 'success' ? '已完成' : '已暂停'}</span></div><p>{task.content}</p><small><Clock3 size={12} />{scheduleLabel(task)} · 下次 {formatDate(task.nextRunAt)}</small><small><Send size={12} />{botLabel(task)} · {channelLabel(task)} · {task.target} · {task.contentType === 'agent' ? 'Agent 执行结果' : '直接文本'}</small>{task.lastError && <em>{task.lastError}</em>}</div><div className="task-actions"><button className={`toggle ${task.enabled ? 'checked' : ''}`} onClick={() => toggle(task)} title={task.enabled ? '暂停任务' : '启用任务'}><i /></button><button className="icon-button" onClick={() => run(task)} disabled={runningId === task.id} title="立即执行">{runningId === task.id ? <LoaderCircle className="spin" size={16} /> : <Play size={16} />}</button><button className="icon-button" onClick={() => setEditing(task)} title="编辑任务"><Pencil size={16} /></button><button className="icon-button danger" onClick={() => remove(task)} title="删除任务"><Trash2 size={16} /></button></div></article>)}</section>}{editing && <ScheduledTaskModal task={editing} bots={bots} saving={saving} onClose={() => setEditing(null)} onSave={save} />}</main>;
 }
 
-function ScheduledTaskModal({ task, saving, onClose, onSave }) {
+function ScheduledTaskModal({ task, bots, saving, onClose, onSave }) {
   const localRunAt = task.runAt ? new Date(task.runAt).toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' }).slice(0, 16) : '';
   const [form, setForm] = useState({ ...task, runAt: localRunAt });
+  const availableBots = bots.filter((bot) => bot.channel === form.channel);
   const update = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
-  return <Modal title={task.id ? '编辑定时任务' : '新建定时任务'} subtitle="后台执行并主动推送到指定消息会话" onClose={onClose} wide><form className="modal-form task-form" onSubmit={(event) => { event.preventDefault(); onSave(form); }}><div className="form-grid"><div className="field full"><label>任务名称</label><input autoFocus value={form.name} onChange={update('name')} placeholder="例如：每日工作简报" /></div><div className="field"><label>内容类型</label><select value={form.contentType} onChange={update('contentType')}><option value="message">直接推送文本</option><option value="agent">执行 Agent 后推送结果</option></select></div><div className="field"><label>推送通道</label><select value={form.channel} onChange={update('channel')}><option value="feishu">飞书</option><option value="wechat">微信</option><option value="qq">QQ</option></select></div>{form.channel === 'qq' && <div className="field"><label>QQ 消息类型</label><select value={form.qqMessageType} onChange={update('qqMessageType')}><option value="private">私聊</option><option value="group">群聊</option></select></div>}<div className={form.channel === 'qq' ? 'field' : 'field full'}><label>推送目标</label><input value={form.target} onChange={update('target')} placeholder={form.channel === 'feishu' ? '飞书 chat_id' : form.channel === 'wechat' ? '微信 user_id' : 'QQ OpenID / 群 OpenID'} /></div><div className="field full"><label>{form.contentType === 'agent' ? 'Agent 任务指令' : '推送内容'}</label><textarea rows={5} value={form.content} onChange={update('content')} placeholder={form.contentType === 'agent' ? '例如：总结今天的系统运行状态并给出三条建议' : '输入要主动推送的消息'} /></div><div className="field"><label>执行计划</label><select value={form.scheduleType} onChange={update('scheduleType')}><option value="once">单次执行</option><option value="daily">每天执行</option><option value="interval">固定间隔</option></select></div>{form.scheduleType === 'once' && <div className="field"><label>执行时间</label><input type="datetime-local" value={form.runAt} onChange={update('runAt')} /></div>}{form.scheduleType === 'daily' && <div className="field"><label>每天执行时间</label><input type="time" value={form.dailyTime} onChange={update('dailyTime')} /></div>}{form.scheduleType === 'interval' && <div className="field"><label>间隔分钟数</label><input type="number" min="1" max="525600" value={form.intervalMinutes} onChange={update('intervalMinutes')} /></div>}</div><div className="modal-actions"><button type="button" className="secondary-button" onClick={onClose}>取消</button><button className="primary-button" type="submit" disabled={saving || !form.name.trim() || !form.content.trim() || !form.target.trim() || (form.scheduleType === 'once' && !form.runAt)}>{saving ? <LoaderCircle className="spin" size={15} /> : <Save size={15} />}{saving ? '保存中' : '保存任务'}</button></div></form></Modal>;
+  const updateChannel = (event) => {
+    const channel = event.target.value;
+    setForm((current) => ({ ...current, channel, botProfileId: bots.find((bot) => bot.channel === channel)?.id || '' }));
+  };
+  return <Modal title={task.id ? '编辑定时任务' : '新建定时任务'} subtitle="后台执行并主动推送到指定消息会话" onClose={onClose} wide><form className="modal-form task-form" onSubmit={(event) => { event.preventDefault(); onSave(form); }}><div className="form-grid"><div className="field full"><label>任务名称</label><input autoFocus value={form.name} onChange={update('name')} placeholder="例如：每日工作简报" /></div><div className="field"><label>内容类型</label><select value={form.contentType} onChange={update('contentType')}><option value="message">直接推送文本</option><option value="agent">执行 Agent 后推送结果</option></select></div><div className="field"><label>推送通道</label><select value={form.channel} onChange={updateChannel}><option value="feishu">飞书</option><option value="wechat">微信</option><option value="qq">QQ</option></select></div><div className="field"><label>发送机器人</label><select value={form.botProfileId || ''} onChange={update('botProfileId')}><option value="">请选择机器人</option>{availableBots.map((bot) => <option value={bot.id} key={bot.id}>{bot.name}</option>)}</select></div>{form.channel === 'qq' && <div className="field"><label>QQ 消息类型</label><select value={form.qqMessageType} onChange={update('qqMessageType')}><option value="private">私聊</option><option value="group">群聊</option></select></div>}<div className={form.channel === 'qq' ? 'field full' : 'field'}><label>推送目标</label><input value={form.target} onChange={update('target')} placeholder={form.channel === 'feishu' ? '飞书 chat_id' : form.channel === 'wechat' ? '微信 user_id' : 'QQ OpenID / 群 OpenID'} /></div><div className="field full"><label>{form.contentType === 'agent' ? 'Agent 任务指令' : '推送内容'}</label><textarea rows={5} value={form.content} onChange={update('content')} placeholder={form.contentType === 'agent' ? '例如：总结今天的系统运行状态并给出三条建议' : '输入要主动推送的消息'} /></div><div className="field"><label>执行计划</label><select value={form.scheduleType} onChange={update('scheduleType')}><option value="once">单次执行</option><option value="daily">每天执行</option><option value="interval">固定间隔</option></select></div>{form.scheduleType === 'once' && <div className="field"><label>执行时间</label><input type="datetime-local" value={form.runAt} onChange={update('runAt')} /></div>}{form.scheduleType === 'daily' && <div className="field"><label>每天执行时间</label><input type="time" value={form.dailyTime} onChange={update('dailyTime')} /></div>}{form.scheduleType === 'interval' && <div className="field"><label>间隔分钟数</label><input type="number" min="1" max="525600" value={form.intervalMinutes} onChange={update('intervalMinutes')} /></div>}</div><div className="modal-actions"><button type="button" className="secondary-button" onClick={onClose}>取消</button><button className="primary-button" type="submit" disabled={saving || !form.name.trim() || !form.content.trim() || !form.botProfileId || !form.target.trim() || (form.scheduleType === 'once' && !form.runAt)}>{saving ? <LoaderCircle className="spin" size={15} /> : <Save size={15} />}{saving ? '保存中' : '保存任务'}</button></div></form></Modal>;
 }
 
 function LogsWorkspace({ logs, setLogs, setToast }) {

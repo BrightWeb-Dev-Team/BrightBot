@@ -199,7 +199,17 @@ async function bootstrap() {
     await saveSettings();
   }
   migrateBotProfiles();
+  let scheduledTasksChanged = false;
+  scheduledTasks = scheduledTasks.map((task) => {
+    if (task.botProfileId && settings.botProfiles.some((profile) => profile.id === task.botProfileId && profile.channel === task.channel)) return task;
+    const profile = settings.botProfiles.find((item) => item.id === settings.activeBotProfiles?.[`local:${task.channel}`] && item.channel === task.channel)
+      || settings.botProfiles.find((item) => item.channel === task.channel && (item.nodeId || 'local') === 'local');
+    if (!profile) return task;
+    scheduledTasksChanged = true;
+    return { ...task, botProfileId: profile.id, updatedAt: new Date().toISOString() };
+  });
   await saveSettings();
+  if (scheduledTasksChanged) await saveScheduledTasks();
   try {
     const saved = JSON.parse(await fs.readFile(conversationsFile, 'utf8'));
     for (const [key, history] of Object.entries(saved)) {
@@ -253,10 +263,16 @@ function normalizeScheduledTask(input, current = {}) {
   const name = String(input.name ?? current.name ?? '').trim().slice(0, 100);
   const content = String(input.content ?? current.content ?? '').trim().slice(0, 8000);
   const target = String(input.target ?? current.target ?? '').trim().slice(0, 300);
+  const requestedBotProfileId = String(input.botProfileId ?? current.botProfileId ?? '').trim();
+  const fallbackBotProfile = settings.botProfiles.find((profile) => profile.id === settings.activeBotProfiles?.[`local:${channel}`] && profile.channel === channel)
+    || settings.botProfiles.find((profile) => profile.channel === channel && (profile.nodeId || 'local') === 'local');
+  const botProfileId = requestedBotProfileId || fallbackBotProfile?.id || '';
   if (!name) throw new Error('任务名称不能为空');
   if (!content) throw new Error('任务内容不能为空');
   if (!channel) throw new Error('请选择推送通道');
   if (!target) throw new Error('推送目标不能为空');
+  const botProfile = settings.botProfiles.find((profile) => profile.id === botProfileId && profile.channel === channel);
+  if (!botProfile) throw new Error('请选择当前推送通道的机器人实例');
   const task = {
     ...current,
     id: current.id || crypto.randomUUID(),
@@ -264,6 +280,7 @@ function normalizeScheduledTask(input, current = {}) {
     content,
     contentType,
     channel,
+    botProfileId,
     target,
     qqMessageType: input.qqMessageType === undefined ? (current.qqMessageType || 'private') : (input.qqMessageType === 'group' ? 'group' : 'private'),
     scheduleType,
@@ -284,9 +301,11 @@ function normalizeScheduledTask(input, current = {}) {
 }
 
 async function pushScheduledMessage(task, text) {
-  if (task.channel === 'qq') return sendQQ({ messageType: task.qqMessageType, target: task.target, message: text });
-  if (task.channel === 'wechat') return sendWechatText(task.target, text);
-  return sendFeishuText(task.target, text);
+  const profile = settings.botProfiles.find((item) => item.id === task.botProfileId && item.channel === task.channel);
+  if (!profile) throw new Error('定时任务绑定的机器人实例不存在，请编辑任务后重新选择');
+  if (task.channel === 'qq') return sendQQ({ messageType: task.qqMessageType, target: task.target, message: text, profileId: profile.id });
+  if (task.channel === 'wechat') return sendWechatText(profile.id, task.target, text);
+  return sendFeishuText(profile.id, task.target, text);
 }
 
 async function executeScheduledTask(task, manual = false) {

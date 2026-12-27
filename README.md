@@ -73,6 +73,10 @@ http://127.0.0.1:8787
 
 或双击 `start.command`。
 
+## iPad 控制端
+
+控制台已适配 iPad 横屏、竖屏与分屏布局，支持添加到主屏幕。主控继续运行在 Mac 或 Linux 上，iPad 通过 Safari 连接。部署和使用步骤见 [iPad 使用说明](docs/iPad.md)。
+
 ## 基础配置
 
 编辑 `.env`：

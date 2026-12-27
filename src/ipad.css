@@ -1,0 +1,93 @@
+/* Tablet layouts also respond to Split View, without device sniffing. */
+.dashboard-shell { min-height: 100dvh; }
+.sidebar, .dashboard-area { height: 100dvh; }
+.sidebar { overflow-y: auto; }
+.standalone-chat { height: var(--visual-height, 100dvh); }
+.chat-page { height: 100%; }
+.chat-page, .dashboard-area { min-width: 0; }
+.global-copyright { bottom: max(8px, env(safe-area-inset-bottom)); right: max(12px, env(safe-area-inset-right)); }
+
+@media (min-width: 761px) and (max-width: 1366px) {
+  .dashboard-shell, .standalone-chat { grid-template-columns: 190px minmax(0, 1fr); }
+  .sidebar, .chat-sidebar { padding-left: 12px; padding-right: 12px; }
+  .dashboard-content, .profile-page, .nodes-page, .skills-page, .tasks-page, .logs-page, .tool-page, .remote-desktop-page { padding: 24px 20px 52px; }
+  .dashboard-topbar { padding: 0 16px; }
+  .dashboard-topbar > div:first-child { flex-shrink: 0; }
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .welcome-device { display: none; }
+  .dashboard-lower, .nodes-layout { grid-template-columns: 1fr; }
+  .config-page { padding: 18px 20px 48px; }
+  .config-frame { grid-template-columns: 210px minmax(0, 1fr); }
+  .config-detail-head { padding: 12px 16px; gap: 12px; }
+  .config-scroll { padding: 18px 16px 40px; }
+  .setting-row, .profile-panel .setting-row { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .model-toolbar { margin: 16px 0; grid-template-columns: minmax(0, 1fr) auto; }
+  .chat-header { gap: 12px; flex-wrap: wrap; padding: 12px; }
+  .chat-shell { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .chat-header-actions { flex-wrap: wrap; }
+  .chat-sidebar-brand em { display: none; }
+  .chat-composer { padding-bottom: 36px; }
+}
+
+@media (min-width: 761px) and (max-width: 1024px) {
+  .dashboard-shell, .standalone-chat { grid-template-columns: 160px minmax(0, 1fr); }
+  .dashboard-topbar > div:first-child { display: none; }
+  .topbar-actions { width: 100%; justify-content: flex-end; }
+  .action-grid, .control-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .config-frame { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .config-list { max-height: 200px; padding: 12px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .config-list-head { padding-bottom: 8px; }
+  .config-list-item { min-height: 54px; }
+  .config-detail { grid-template-rows: auto minmax(0, 1fr); }
+  .chat-agent small { display: none; }
+  .chat-header-actions { width: 100%; }
+  .chat-node-picker { flex: 1; min-width: 0; }
+  .chat-node-picker select { max-width: 140px; }
+}
+
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']), textarea, select { font-size: 16px !important; }
+  button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+  button { touch-action: manipulation; }
+  .nav-item, .chat-new, .chat-thread, .config-list-head button, .save-button, .primary-button, .secondary-button, .text-button, .command-presets button, .chat-skill-picker > button { min-height: 44px; }
+  .icon-button, .mobile-menu-button, .secret-input > button { min-width: 44px; min-height: 44px; }
+  .node-picker, .node-picker select, .view-switcher, .view-switcher button { min-height: 44px; }
+  .nav-item, .config-list-item strong, .setting-row > div:first-child strong, .chat-thread strong { font-size: 14px; }
+  .setting-row > div:first-child p, .config-list-item small, .chat-thread small { font-size: 12px; line-height: 1.6; }
+  .setting-control input, .setting-control select { min-height: 44px; }
+  .secret-input input { padding-right: 48px; }
+  .chat-composer > div { grid-template-columns: minmax(0, 1fr) 44px; }
+  .chat-composer > div > button { width: 44px; height: 44px; }
+  .chat-bubble { font-size: 15px; }
+  .chat-composer { padding-bottom: max(36px, env(safe-area-inset-bottom)); }
+  .login-page { overflow-y: auto; }
+  .login-panel { padding-bottom: 52px; }
+}
+
+@media (max-width: 760px) {
+  .dashboard-area { height: 100dvh; overflow-y: auto; }
+  .sidebar { height: 58px; overflow: hidden; }
+  .sidebar.mobile-open { overflow-y: auto; padding-bottom: max(36px, env(safe-area-inset-bottom)); }
+  .dashboard-topbar { min-height: 58px; height: auto; }
+  .topbar-actions { flex-wrap: wrap; padding: 7px 0; }
+  .chat-header { flex-wrap: wrap; gap: 10px; padding: 12px; }
+  .chat-shell { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .chat-header-actions { width: 100%; flex-wrap: wrap; gap: 6px; }
+  .chat-node-picker { flex: 1; max-width: none; }
+  .chat-node-picker select { max-width: 120px; }
+  .chat-page { padding-bottom: max(36px, env(safe-area-inset-bottom)); }
+  .config-detail-head { flex-wrap: wrap; gap: 12px; }
+  .terminal-input-row { grid-template-columns: minmax(0, 1fr); height: auto; gap: 4px; }
+  .terminal-input-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .web-terminal { grid-template-rows: 44px minmax(0, 1fr) 74px; }
+}
+
+@media (display-mode: standalone) {
+  #root { padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  .dashboard-area, .sidebar { height: calc(100dvh - env(safe-area-inset-top)); }
+  .standalone-chat { height: calc(var(--visual-height, 100dvh) - env(safe-area-inset-top)); }
+}
+@media (display-mode: standalone) and (max-width: 760px) {
+  .sidebar { top: env(safe-area-inset-top); height: 58px; }
+  .sidebar.mobile-open { height: calc(100dvh - env(safe-area-inset-top)); }
+}
